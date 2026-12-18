@@ -343,6 +343,21 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
                     </svg>
                 </button>
+
+                <!-- Second Try / Put Back & Redraw Button -->
+                <button
+                    type="button"
+                    id="redrawBtn"
+                    class="hidden btn-roya btn-blue w-full max-w-sm mt-4 py-3.5 px-6 rounded-2xl text-white font-display font-bold text-lg sm:text-xl tracking-wide cursor-pointer relative z-10 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:transform-none"
+                >
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    <span id="redrawBtnText">Put Back &amp; Redraw (1 left)</span>
+                </button>
+
+                <!-- Friendly Redraw Status Badge -->
+                <p id="redrawStatus" class="hidden mt-3 text-sm sm:text-base font-display font-semibold text-royaBlue bg-royaBlueLight px-4 py-1.5 rounded-full border border-blue-200 relative z-10"></p>
             </div>
 
             <!-- Drawn History Strip (Exact Pick Order) -->
@@ -486,6 +501,8 @@
         let remainingPool = [];
         let drawnHistory = [];
         let isDrawing = false;
+        let secondTryUsedForCurrentDraw = false;
+        let lastDrawnNumber = null;
 
         // Playful lottery ball color themes matching Roya brand + bright accents
         const ballPalettes = [
@@ -516,6 +533,9 @@
         const lotteryBall = document.getElementById('lotteryBall');
         const currentNumberDisplay = document.getElementById('currentNumberDisplay');
         const drawBtn = document.getElementById('drawBtn');
+        const redrawBtn = document.getElementById('redrawBtn');
+        const redrawBtnText = document.getElementById('redrawBtnText');
+        const redrawStatus = document.getElementById('redrawStatus');
         const resetGameBtn = document.getElementById('resetGameBtn');
 
         const historyContainer = document.getElementById('historyContainer');
@@ -616,6 +636,8 @@
             remainingPool = Array.from({ length: n }, (_, i) => i + 1);
             drawnHistory = [];
             isDrawing = false;
+            secondTryUsedForCurrentDraw = false;
+            lastDrawnNumber = null;
 
             // Reset UI counters & visuals
             updateProgress();
@@ -624,6 +646,12 @@
             historyContainer.innerHTML = '';
             historyContainer.appendChild(historyEmptyMsg);
             historyEmptyMsg.classList.remove('hidden');
+
+            // Hide redraw controls at game start
+            redrawBtn.classList.add('hidden');
+            redrawBtn.disabled = false;
+            redrawStatus.classList.add('hidden');
+            redrawStatus.textContent = '';
 
             drawBtn.disabled = false;
             drawBtn.innerHTML = `
@@ -695,14 +723,22 @@
             }
         }
 
+        function markGridCellAvailable(num) {
+            const cell = document.getElementById(`pool-cell-${num}`);
+            if (cell) {
+                cell.className = 'aspect-square rounded-2xl flex items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaBlueLight text-royaBlue border-2 border-blue-100 transition-all duration-300 select-none';
+            }
+        }
+
         // ===========================
-        // Add Number to Drawn History
+        // Add / Remove Number in Drawn History
         // ===========================
         function addHistoryChip(num, palette) {
             if (historyEmptyMsg && !historyEmptyMsg.classList.contains('hidden')) {
                 historyEmptyMsg.classList.add('hidden');
             }
             const chip = document.createElement('div');
+            chip.id = `history-chip-${num}`;
             chip.textContent = num;
             chip.style.backgroundColor = palette.main;
             chip.className = 'shrink-0 w-11 h-11 rounded-full text-white font-display font-bold text-lg flex items-center justify-center shadow-sm animate-pop select-none';
@@ -715,19 +751,65 @@
             });
         }
 
+        function removeLastHistoryChip(num) {
+            const chip = document.getElementById(`history-chip-${num}`);
+            if (chip) {
+                chip.remove();
+            }
+            if (drawnHistory.length === 0 && historyEmptyMsg) {
+                historyEmptyMsg.classList.remove('hidden');
+            }
+        }
+
         // ===========================
         // Draw a Random Number Logic
         // ===========================
         drawBtn.addEventListener('click', () => {
             if (isDrawing || remainingPool.length === 0) return;
 
-            isDrawing = true;
-            drawBtn.disabled = true;
-            stageLabel.textContent = 'Rolling...';
+            secondTryUsedForCurrentDraw = false;
+            redrawStatus.classList.add('hidden');
+            redrawStatus.textContent = '';
 
             // Pick a random index permanently from the remaining pool
             const randomIndex = Math.floor(Math.random() * remainingPool.length);
             const selectedNumber = remainingPool.splice(randomIndex, 1)[0];
+            performDrawAnimation(selectedNumber, false, null);
+        });
+
+        // ===========================
+        // Put Back & Redraw (Second Try) Logic
+        // ===========================
+        redrawBtn.addEventListener('click', () => {
+            if (isDrawing || secondTryUsedForCurrentDraw || lastDrawnNumber === null) return;
+            if (remainingPool.length === 0) return; // Safety check: need at least 1 other number
+
+            const returnedNumber = lastDrawnNumber;
+
+            // Remove the unwanted number from drawn history & restore visually on board
+            drawnHistory.pop();
+            removeLastHistoryChip(returnedNumber);
+            markGridCellAvailable(returnedNumber);
+
+            // Pick a NEW number strictly from the remainingPool (excluding returnedNumber)
+            const randomIndex = Math.floor(Math.random() * remainingPool.length);
+            const newSelectedNumber = remainingPool.splice(randomIndex, 1)[0];
+
+            // Put the unwanted number back into the pool AFTER picking so it cannot show up now
+            remainingPool.push(returnedNumber);
+
+            secondTryUsedForCurrentDraw = true;
+            updateProgress();
+
+            performDrawAnimation(newSelectedNumber, true, returnedNumber);
+        });
+
+        function performDrawAnimation(selectedNumber, isRedraw, returnedNumber) {
+            isDrawing = true;
+            drawBtn.disabled = true;
+            redrawBtn.disabled = true;
+            stageLabel.textContent = isRedraw ? `Returning ${returnedNumber}... Rolling again!` : 'Rolling...';
+
             const palette = ballPalettes[drawnHistory.length % ballPalettes.length];
 
             // Style ball as rolling
@@ -748,12 +830,12 @@
 
                 if (rollCount >= maxRolls) {
                     clearInterval(rollInterval);
-                    finalizeDraw(selectedNumber, palette);
+                    finalizeDraw(selectedNumber, palette, isRedraw, returnedNumber);
                 }
             }, 55);
-        });
+        }
 
-        function finalizeDraw(selectedNumber, palette) {
+        function finalizeDraw(selectedNumber, palette, isRedraw, returnedNumber) {
             // Stop rolling & trigger pop animation
             lotteryBall.classList.remove('animate-rolling');
             void lotteryBall.offsetWidth; // trigger reflow
@@ -763,12 +845,30 @@
             stageLabel.textContent = `You drew number ${selectedNumber}!`;
 
             // Record in history and update board
+            lastDrawnNumber = selectedNumber;
             drawnHistory.push(selectedNumber);
             markGridCellDrawn(selectedNumber);
             addHistoryChip(selectedNumber, palette);
             updateProgress();
 
             isDrawing = false;
+
+            // Update Redraw / Second Try button and status message
+            if (isRedraw && returnedNumber !== null) {
+                redrawBtn.classList.remove('hidden');
+                redrawBtn.disabled = true;
+                redrawBtnText.textContent = 'Second try used!';
+                redrawStatus.textContent = `${returnedNumber} was returned to the pool — here is your new number!`;
+                redrawStatus.classList.remove('hidden');
+            } else if (remainingPool.length > 0) {
+                redrawBtn.classList.remove('hidden');
+                redrawBtn.disabled = false;
+                redrawBtnText.textContent = 'Put Back & Redraw (1 left)';
+            } else {
+                // Only number left in pool — cannot redraw
+                redrawBtn.classList.add('hidden');
+                redrawBtn.disabled = true;
+            }
 
             // Check if game is finished
             if (remainingPool.length === 0) {
