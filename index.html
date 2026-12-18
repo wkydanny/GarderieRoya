@@ -126,6 +126,15 @@
             animation: floatSlow 3.5s ease-in-out infinite;
         }
 
+        /* Subtle slide-in for the name card */
+        @keyframes nameCardIn {
+            0% { opacity: 0; transform: translateX(16px) scale(0.95); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        .animate-name-in {
+            animation: nameCardIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
         /* Custom Scrollbar for History */
         .history-scroll::-webkit-scrollbar {
             height: 8px;
@@ -320,14 +329,28 @@
                     Tap the button to draw!
                 </p>
 
-                <!-- Main Lottery Ball Display -->
-                <div
-                    id="lotteryBall"
-                    class="lottery-ball-empty w-44 h-44 sm:w-52 sm:h-52 rounded-full flex items-center justify-center relative z-10 select-none mb-8"
-                >
-                    <div class="ball-inner w-28 h-28 sm:w-32 sm:h-32 rounded-full flex items-center justify-center">
-                        <span id="currentNumberDisplay" class="font-display font-bold text-6xl sm:text-7xl text-slate-300 leading-none">
-                            ?
+                <!-- Main Draw Display: Side-by-Side Lottery Ball + Corresponding Name Card -->
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-8 mb-8 relative z-10 w-full max-w-2xl">
+                    <!-- Main Lottery Ball Display -->
+                    <div
+                        id="lotteryBall"
+                        class="lottery-ball-empty shrink-0 w-40 h-40 sm:w-48 sm:h-48 rounded-full flex items-center justify-center select-none"
+                    >
+                        <div class="ball-inner w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center">
+                            <span id="currentNumberDisplay" class="font-display font-bold text-5xl sm:text-6xl text-slate-300 leading-none">
+                                ?
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Corresponding Name Card (Shown to the right of the ball) -->
+                    <div
+                        id="currentNameCard"
+                        class="hidden bg-royaBlueLight border-4 border-blue-200 rounded-3xl px-7 py-5 sm:px-9 sm:py-6 shadow-md min-w-[200px] sm:min-w-[240px] max-w-full flex flex-col items-center justify-center text-center"
+                    >
+                        <span class="text-xs font-bold uppercase tracking-widest text-royaBlue/70 mb-1">Selected Name</span>
+                        <span id="currentNameDisplay" class="font-display font-bold text-3xl sm:text-4xl text-royaBlue break-words leading-tight">
+                            —
                         </span>
                     </div>
                 </div>
@@ -514,6 +537,34 @@
             { main: '#7B2CBF', light: '#C792EA', dark: '#4A148C' }  // Bright Purple
         ];
 
+        // Exact number-to-name mapping (1 to 20)
+        const numberNames = {
+            1: "Danny",
+            2: "Bhumika",
+            3: "Jennie",
+            4: "Souad",
+            5: "Mahamuda",
+            6: "Nadia",
+            7: "Fatima B",
+            8: "Erin",
+            9: "Ana",
+            10: "Samia",
+            11: "Francois",
+            12: "Bhawna",
+            13: "Imane",
+            14: "Patricia",
+            15: "Nada",
+            16: "Shamima",
+            17: "Sophie",
+            18: "Jessica",
+            19: "Jenyfer",
+            20: "Fatima D"
+        };
+
+        function getNameForNumber(num) {
+            return numberNames[num] || null;
+        }
+
         // ===========================
         // DOM Element References
         // ===========================
@@ -532,6 +583,8 @@
         const stageLabel = document.getElementById('stageLabel');
         const lotteryBall = document.getElementById('lotteryBall');
         const currentNumberDisplay = document.getElementById('currentNumberDisplay');
+        const currentNameCard = document.getElementById('currentNameCard');
+        const currentNameDisplay = document.getElementById('currentNameDisplay');
         const drawBtn = document.getElementById('drawBtn');
         const redrawBtn = document.getElementById('redrawBtn');
         const redrawBtnText = document.getElementById('redrawBtnText');
@@ -681,12 +734,17 @@
         // Reset Ball Display Helper
         // ===========================
         function resetBallDisplay() {
-            lotteryBall.className = 'lottery-ball-empty w-44 h-44 sm:w-52 sm:h-52 rounded-full flex items-center justify-center relative z-10 select-none mb-8';
+            lotteryBall.className = 'lottery-ball-empty shrink-0 w-40 h-40 sm:w-48 sm:h-48 rounded-full flex items-center justify-center select-none';
             lotteryBall.style.removeProperty('--ball-main');
             lotteryBall.style.removeProperty('--ball-light');
             lotteryBall.style.removeProperty('--ball-dark');
             currentNumberDisplay.textContent = '?';
-            currentNumberDisplay.className = 'font-display font-bold text-6xl sm:text-7xl text-slate-300 leading-none';
+            currentNumberDisplay.className = 'font-display font-bold text-5xl sm:text-6xl text-slate-300 leading-none';
+
+            // Hide name card when reset
+            currentNameCard.classList.add('hidden');
+            currentNameCard.classList.remove('animate-name-in');
+            currentNameDisplay.textContent = '—';
         }
 
         // ===========================
@@ -708,10 +766,17 @@
         function renderNumberGrid() {
             numberGrid.innerHTML = '';
             for (let i = 1; i <= totalNumbers; i++) {
+                const name = getNameForNumber(i);
                 const cell = document.createElement('div');
                 cell.id = `pool-cell-${i}`;
-                cell.textContent = i;
-                cell.className = 'aspect-square rounded-2xl flex items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaBlueLight text-royaBlue border-2 border-blue-100 transition-all duration-300 select-none';
+                if (name) {
+                    cell.title = `${i} - ${name}`;
+                    cell.innerHTML = `<span class="leading-none">${i}</span><span class="text-[10px] sm:text-[11px] font-sans font-semibold leading-tight mt-0.5 truncate max-w-full px-1 opacity-85">${name}</span>`;
+                    cell.className = 'min-h-[3.5rem] sm:min-h-[4rem] rounded-2xl flex flex-col items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaBlueLight text-royaBlue border-2 border-blue-100 transition-all duration-300 select-none overflow-hidden py-1';
+                } else {
+                    cell.textContent = i;
+                    cell.className = 'min-h-[3.5rem] sm:min-h-[4rem] rounded-2xl flex items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaBlueLight text-royaBlue border-2 border-blue-100 transition-all duration-300 select-none';
+                }
                 numberGrid.appendChild(cell);
             }
         }
@@ -719,14 +784,16 @@
         function markGridCellDrawn(num) {
             const cell = document.getElementById(`pool-cell-${num}`);
             if (cell) {
-                cell.className = 'aspect-square rounded-2xl flex items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaRed text-white border-2 border-royaRedDark shadow-md scale-105 transition-all duration-300 select-none';
+                const hasName = Boolean(getNameForNumber(num));
+                cell.className = `min-h-[3.5rem] sm:min-h-[4rem] rounded-2xl flex ${hasName ? 'flex-col py-1 overflow-hidden' : ''} items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaRed text-white border-2 border-royaRedDark shadow-md scale-105 transition-all duration-300 select-none`;
             }
         }
 
         function markGridCellAvailable(num) {
             const cell = document.getElementById(`pool-cell-${num}`);
             if (cell) {
-                cell.className = 'aspect-square rounded-2xl flex items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaBlueLight text-royaBlue border-2 border-blue-100 transition-all duration-300 select-none';
+                const hasName = Boolean(getNameForNumber(num));
+                cell.className = `min-h-[3.5rem] sm:min-h-[4rem] rounded-2xl flex ${hasName ? 'flex-col py-1 overflow-hidden' : ''} items-center justify-center font-display font-bold text-lg sm:text-xl bg-royaBlueLight text-royaBlue border-2 border-blue-100 transition-all duration-300 select-none`;
             }
         }
 
@@ -737,11 +804,17 @@
             if (historyEmptyMsg && !historyEmptyMsg.classList.contains('hidden')) {
                 historyEmptyMsg.classList.add('hidden');
             }
+            const name = getNameForNumber(num);
             const chip = document.createElement('div');
             chip.id = `history-chip-${num}`;
-            chip.textContent = num;
             chip.style.backgroundColor = palette.main;
-            chip.className = 'shrink-0 w-11 h-11 rounded-full text-white font-display font-bold text-lg flex items-center justify-center shadow-sm animate-pop select-none';
+            if (name) {
+                chip.textContent = `${num} · ${name}`;
+                chip.className = 'shrink-0 h-11 px-4 rounded-full text-white font-display font-bold text-base flex items-center justify-center shadow-sm animate-pop select-none whitespace-nowrap';
+            } else {
+                chip.textContent = num;
+                chip.className = 'shrink-0 w-11 h-11 rounded-full text-white font-display font-bold text-lg flex items-center justify-center shadow-sm animate-pop select-none';
+            }
             historyContainer.appendChild(chip);
 
             // Auto-scroll to show latest number
@@ -808,17 +881,25 @@
             isDrawing = true;
             drawBtn.disabled = true;
             redrawBtn.disabled = true;
-            stageLabel.textContent = isRedraw ? `Returning ${returnedNumber}... Rolling again!` : 'Rolling...';
+            const returnedLabel = returnedNumber !== null
+                ? (getNameForNumber(returnedNumber) ? `${returnedNumber} (${getNameForNumber(returnedNumber)})` : `${returnedNumber}`)
+                : '';
+            stageLabel.textContent = isRedraw ? `Returning ${returnedLabel}... Rolling again!` : 'Rolling...';
 
             const palette = ballPalettes[drawnHistory.length % ballPalettes.length];
 
             // Style ball as rolling
-            lotteryBall.className = 'lottery-ball animate-rolling w-44 h-44 sm:w-52 sm:h-52 rounded-full flex items-center justify-center relative z-10 select-none mb-8';
+            lotteryBall.className = 'lottery-ball animate-rolling shrink-0 w-40 h-40 sm:w-48 sm:h-48 rounded-full flex items-center justify-center select-none';
             lotteryBall.style.setProperty('--ball-main', palette.main);
             lotteryBall.style.setProperty('--ball-light', palette.light);
             lotteryBall.style.setProperty('--ball-dark', palette.dark);
-            currentNumberDisplay.className = 'font-display font-bold text-6xl sm:text-7xl leading-none';
+            currentNumberDisplay.className = 'font-display font-bold text-5xl sm:text-6xl leading-none';
             currentNumberDisplay.style.color = palette.main;
+
+            // Show name card in "Drawing..." state during roll
+            currentNameCard.classList.remove('hidden', 'animate-name-in');
+            currentNameDisplay.textContent = 'Drawing...';
+            currentNameDisplay.style.color = '#94A3B8';
 
             // Quick visual shuffle roll animation
             let rollCount = 0;
@@ -826,6 +907,12 @@
             const rollInterval = setInterval(() => {
                 const fakeNum = Math.floor(Math.random() * totalNumbers) + 1;
                 currentNumberDisplay.textContent = fakeNum;
+                const fakeName = getNameForNumber(fakeNum);
+                if (fakeName) {
+                    currentNameDisplay.textContent = fakeName;
+                } else {
+                    currentNameDisplay.textContent = 'Drawing...';
+                }
                 rollCount++;
 
                 if (rollCount >= maxRolls) {
@@ -841,8 +928,23 @@
             void lotteryBall.offsetWidth; // trigger reflow
             lotteryBall.classList.add('animate-pop');
 
+            const selectedName = getNameForNumber(selectedNumber);
             currentNumberDisplay.textContent = selectedNumber;
-            stageLabel.textContent = `You drew number ${selectedNumber}!`;
+
+            // Display corresponding name card to the right if mapped, otherwise keep ball centered
+            if (selectedName) {
+                currentNameCard.classList.remove('hidden');
+                currentNameCard.classList.remove('animate-name-in');
+                void currentNameCard.offsetWidth; // trigger reflow
+                currentNameCard.classList.add('animate-name-in');
+                currentNameDisplay.textContent = selectedName;
+                currentNameDisplay.style.color = palette.main;
+                stageLabel.textContent = `You drew number ${selectedNumber} — ${selectedName}!`;
+            } else {
+                currentNameCard.classList.add('hidden');
+                currentNameCard.classList.remove('animate-name-in');
+                stageLabel.textContent = `You drew number ${selectedNumber}!`;
+            }
 
             // Record in history and update board
             lastDrawnNumber = selectedNumber;
@@ -855,10 +957,12 @@
 
             // Update Redraw / Second Try button and status message
             if (isRedraw && returnedNumber !== null) {
+                const returnedName = getNameForNumber(returnedNumber);
+                const returnedText = returnedName ? `${returnedNumber} (${returnedName})` : `${returnedNumber}`;
                 redrawBtn.classList.remove('hidden');
                 redrawBtn.disabled = true;
                 redrawBtnText.textContent = 'Second try used!';
-                redrawStatus.textContent = `${returnedNumber} was returned to the pool — here is your new number!`;
+                redrawStatus.textContent = `${returnedText} was returned to the pool — here is your new number!`;
                 redrawStatus.classList.remove('hidden');
             } else if (remainingPool.length > 0) {
                 redrawBtn.classList.remove('hidden');
